@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#151916">
+    <title>Footline | 越位線輔助</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div><h1>Footline</h1><p>越位線輔助</p></div>
+      </div>
+      <button id="open-image" class="primary" type="button"><span aria-hidden="true">＋</span> 開啟圖片</button>
+      <input id="file" type="file" accept="image/*" hidden>
+    </header>
+
+    <main class="workbench">
+      <section class="viewer" aria-label="圖片工作區">
+        <div class="viewer-header">
+          <div class="image-info">
+            <span class="image-icon" aria-hidden="true"></span>
+            <span id="filename">比賽截圖</span>
+            <span id="dimensions" class="dimensions"></span>
+          </div>
+          <div class="zoom" role="group" aria-label="縮放圖片">
+            <button id="zoom-out" type="button" aria-label="縮小" title="縮小" disabled>−</button>
+            <button id="zoom-fit" class="zoom-fit" type="button" aria-label="適合視窗" title="適合視窗" disabled>100%</button>
+            <button id="zoom-in" type="button" aria-label="放大" title="放大" disabled>+</button>
+          </div>
+        </div>
+        <div id="stage" class="stage">
+          <canvas id="canvas" aria-label="比賽截圖標記區" tabindex="0" hidden></canvas>
+          <div id="empty" class="empty">
+            <div class="empty-mark" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+            <h2>開啟一張比賽截圖</h2>
+            <p>把圖片拖到這裡，或從裝置選擇。</p>
+            <button id="choose-image" class="secondary" type="button">選擇圖片</button>
+          </div>
+          <p id="notice" class="notice" role="status" hidden></p>
+        </div>
+        <div class="viewer-footer">
+          <div class="legend" aria-label="標記顏色">
+            <span><i class="legend-guide"></i>參考線</span>
+            <span><i class="legend-point"></i>消失點</span>
+            <span><i class="legend-output"></i>越位參考線</span>
+          </div>
+          <span id="nav-hint" class="nav-hint" hidden>滾輪縮放 · 空白鍵＋拖曳平移</span>
+        </div>
+      </section>
+
+      <aside class="controls" aria-label="標記工具">
+        <section class="control-section">
+          <div class="section-heading">
+            <h2>場地參考線</h2>
+            <span id="count" class="count" aria-live="polite">0 條</span>
+          </div>
+          <p>沿球門線、半場線或禁區前緣，各點兩個端點。至少標記兩條。</p>
+          <button id="reference-mode" type="button" class="mode" aria-pressed="true" disabled>
+            <span class="mode-icon reference-icon" aria-hidden="true"></span><span>標記參考線</span>
+          </button>
+          <div id="reference-list" class="reference-list" hidden>
+            <ol id="references" aria-label="已標記的參考線"></ol>
+            <button id="clear" type="button" class="text-button">清除全部標記</button>
+          </div>
+        </section>
+
+        <section class="control-section projection-section">
+          <div class="section-heading"><h2>消失點與越位線</h2></div>
+          <div class="fit-state" id="fit-state" data-state="waiting" role="status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <div><strong id="fit-title">等待參考線</strong><span id="fit-detail">消失點會隨參考線更新。</span></div>
+          </div>
+          <p>擬合完成後，點選要通過的場地位置。若要對準離地部位，請使用它在地面的垂直投影。</p>
+          <button id="project-mode" type="button" class="mode project-mode" aria-pressed="false" disabled>
+            <span class="mode-icon project-icon" aria-hidden="true"></span><span>畫越位參考線</span>
+          </button>
+          <button id="clear-anchor" type="button" class="text-button" hidden>清除越位參考線</button>
+        </section>
+      </aside>
+    </main>
+  </body>
+</html>
