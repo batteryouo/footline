@@ -1,25 +1,25 @@
 # Footline
 
-用比賽截圖上的場地線擬合消失點，再畫出通過指定位置的越位參考線。Rust 負責擬合與裁切，瀏覽器負責圖片顯示和點選。圖片留在瀏覽器，本機服務只接收影像尺寸和標記座標。
+Footline estimates a vanishing point from pitch markings in a match still and draws an offside reference line through a selected position. Rust fits the geometry and clips the reference line to the image. The image stays in the browser. The local service receives only its dimensions and the marked coordinates.
 
-## 啟動
+## Run locally
 
-需要支援 2024 edition 的 Rust。在專案目錄啟動本機服務。
+Use a Rust toolchain that supports the 2024 edition. Run this command from the project directory.
 
 ```sh
 cargo run
 ```
 
-開啟 [Footline 本機頁面](http://127.0.0.1:7878/)。若連接埠已被占用，可用 `cargo run -- 7879`，再開啟終端機列出的網址。
+Keep the terminal running and open [Footline](http://127.0.0.1:7878/). If port 7878 is in use, run `cargo run -- 7879` and open the address printed in the terminal.
 
-## 使用方式
+## Use Footline
 
-1. 開啟或拖入一張比賽截圖。
-2. 每條參考線點兩個端點。選兩條以上與球門線同方向且位於不同位置的場地線，例如半場線和禁區前緣。端點能拉多遠就拉多遠，以減少點選誤差。
-3. 消失點會自動標在畫布上。綠色虛線沿每條參考線的原始方向延伸，可用來比對它們與消失點的距離。若消失點落在原圖外，畫布會延伸以同時顯示原圖和消失點。
-4. 按「畫越位參考線」，再點場地上的通過位置。黃線會以虛線延伸到原圖外的消失點。可重點以移動參考線，或刪除個別場地線以重新擬合。
-5. 使用滾輪或工具列縮放，按住空白鍵或滑鼠中鍵拖曳可平移。畫布延伸後，可按「原圖」回到原圖範圍，或點縮放百分比顯示整個畫布。按 Esc 可取消尚未完成的參考線。
+1. Open a match screenshot or drop it onto the canvas.
+2. Pick two well-separated points on each of at least two distinct pitch markings that run parallel to the goal line, such as the halfway line and the front edge of the penalty area. Wider spacing between endpoints reduces the effect of click errors.
+3. Footline automatically marks the fitted vanishing point. Dashed green extensions follow the angle of each marked line so you can see how closely it approaches the fitted point. The canvas expands when the point falls outside the original image.
+4. Select the offside-line tool and click the pitch position the line should pass through. The yellow line continues as a dashed segment to a vanishing point outside the image. Click another position to move the line, or remove individual pitch markings to recalculate the fit.
+5. Use the wheel or toolbar to zoom. Hold Space or the middle mouse button and drag to pan. On an expanded canvas, use the original-image button to fit the image or click the zoom percentage to fit the full canvas. Press Esc to cancel a reference line in progress.
 
-同一平面上實際平行的直線，投影後會通過同一個消失點。消失點可在畫面外，影像中的平行參考線也可擬合成無限遠方向。判讀時，離地身體部位請先估計其在場地平面上的垂直投影。結果會受手動點選和鏡頭畸變影響。
+Parallel lines on the pitch share a vanishing point in the image. Reference lines that are parallel in the image produce a vanishing point at infinity. For a body part above the pitch, estimate its vertical projection onto the playing surface before marking its position. Click accuracy and lens distortion affect the result.
 
-執行 `cargo test` 可驗證畫面外消失點、平行方向、重合線與線段裁切等情況。
+Run `cargo test` to check off-image vanishing points, parallel directions, coincident lines, and clipping.
