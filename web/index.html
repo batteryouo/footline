@@ -26,7 +26,8 @@
             <span id="filename">比賽截圖</span>
             <span id="dimensions" class="dimensions"></span>
           </div>
-          <div class="zoom" role="group" aria-label="縮放圖片">
+          <div class="zoom" role="group" aria-label="畫布檢視">
+            <button id="zoom-image" class="zoom-image" type="button" title="以原圖範圍適合視窗" hidden>原圖</button>
             <button id="zoom-out" type="button" aria-label="縮小" title="縮小" disabled>−</button>
             <button id="zoom-fit" class="zoom-fit" type="button" aria-label="適合視窗" title="適合視窗" disabled>100%</button>
             <button id="zoom-in" type="button" aria-label="放大" title="放大" disabled>+</button>
@@ -44,7 +45,7 @@
         </div>
         <div class="viewer-footer">
           <div class="legend" aria-label="標記顏色">
-            <span><i class="legend-guide"></i>參考線</span>
+            <span><i class="legend-guide"></i>參考線與延伸</span>
             <span><i class="legend-point"></i>消失點</span>
             <span><i class="legend-output"></i>越位參考線</span>
           </div>

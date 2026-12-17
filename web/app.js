@@ -23,19 +23,35 @@ let spaceDown = false;
 let frame = null;
 let noticeTimer = null;
 
-const view = { width: 0, height: 0, zoom: 1, x: 0, y: 0 };
+const view = { width: 0, height: 0, point: null, camera: null };
 const zoomStep = 1.25;
 const maxZoom = zoomStep ** 12;
 
-function placement() {
+function fittedFrame([x, y] = [0, 0]) {
+  const left = Math.min(0, x);
+  const top = Math.min(0, y);
+  const right = Math.max(image.naturalWidth, x);
+  const bottom = Math.max(image.naturalHeight, y);
   const padding = Math.min(22, view.width / 12, view.height / 12);
-  const scale = view.zoom * Math.min(
-    (view.width - 2 * padding) / image.naturalWidth,
-    (view.height - 2 * padding) / image.naturalHeight,
+  const scale = Math.min(
+    Math.max(1, view.width - 2 * padding) / (right - left),
+    Math.max(1, view.height - 2 * padding) / (bottom - top),
   );
+  return { x: (left + right) / 2, y: (top + bottom) / 2, scale };
+}
+
+function currentCamera() {
+  const imageScale = fittedFrame().scale;
+  if (view.camera) return { ...view.camera, scale: imageScale * view.camera.zoom };
+  const frame = fittedFrame(view.point ?? undefined);
+  return { ...frame, zoom: frame.scale / imageScale };
+}
+
+function placement() {
+  const { x, y, scale } = currentCamera();
   const width = scale * image.naturalWidth;
   const height = scale * image.naturalHeight;
-  return { scale, width, height, x: (view.width - width) / 2 + view.x, y: (view.height - height) / 2 + view.y };
+  return { scale, width, height, x: view.width / 2 - x * scale, y: view.height / 2 - y * scale };
 }
 
 function toImage([x, y], place = placement()) {
@@ -45,6 +61,15 @@ function toImage([x, y], place = placement()) {
 function onImage(point) {
   return point && point[0] >= 0 && point[0] <= image.naturalWidth
     && point[1] >= 0 && point[1] <= image.naturalHeight;
+}
+
+function referenceExtension(a, b, point) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  // End at the closest point on the original line so any fitting gap stays visible.
+  const t = ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / (dx * dx + dy * dy);
+  if (t >= 0 && t <= 1) return null;
+  return [t < 0 ? a : b, [a[0] + t * dx, a[1] + t * dy]];
 }
 
 function canvasPoint(event) {
@@ -99,6 +124,13 @@ function draw() {
     ctx.stroke();
   };
 
+  if (fit?.point) {
+    for (const { a, b } of references) {
+      const extension = referenceExtension(a, b, fit.point);
+      if (extension) stroke(...extension, guideColor, 1.4, true);
+    }
+  }
+
   ctx.save();
   ctx.beginPath();
   ctx.rect(place.x, place.y, place.width, place.height);
@@ -116,8 +148,31 @@ function draw() {
     stroke(...fit.line, lineColor, 2.5);
     marker(anchor, lineColor, 4.5);
   }
-  if (onImage(fit?.point)) marker(fit.point, pointColor, 5.5);
   ctx.restore();
+
+  if (fit?.point) {
+    const point = fit.point;
+    if (fit.line && !onImage(point)) {
+      const [a, b] = fit.line;
+      const distance = ([x, y]) => Math.hypot(x - point[0], y - point[1]);
+      const edge = distance(a) <= distance(b) ? a : b;
+      stroke(edge, point, lineColor, 1.8, true);
+    }
+
+    const [x, y] = viewportPoint(point);
+    marker(point, pointColor, 5.5);
+    const label = "消失點";
+    ctx.font = "600 12px system-ui, sans-serif";
+    ctx.textBaseline = "middle";
+    const labelOnRight = x + 12 + ctx.measureText(label).width <= view.width - 4;
+    ctx.textAlign = labelOnRight ? "left" : "right";
+    const labelX = x + (labelOnRight ? 12 : -12);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#10150f";
+    ctx.strokeText(label, labelX, y);
+    ctx.fillStyle = pointColor;
+    ctx.fillText(label, labelX, y);
+  }
 }
 
 function fitAvailable() {
@@ -163,30 +218,59 @@ function renderFit(state, title, detail) {
 }
 
 function renderZoom() {
-  byId("zoom-out").disabled = !image || view.zoom <= 1;
-  byId("zoom-in").disabled = !image || view.zoom >= maxZoom;
-  byId("zoom-fit").disabled = !image;
-  byId("zoom-fit").textContent = `${Math.round(view.zoom * 100)}%`;
+  if (!image) return;
+  const { zoom } = currentCamera();
+  byId("zoom-out").disabled = zoom <= minimumZoom();
+  byId("zoom-in").disabled = zoom >= maxZoom;
+  byId("zoom-fit").disabled = false;
+  byId("zoom-fit").textContent = zoom < 0.01 ? "<1%" : `${Math.round(zoom * 100)}%`;
+  byId("zoom-image").hidden = !view.point || onImage(view.point);
 }
 
-function zoomAt(zoom, screen = [view.width / 2, view.height / 2]) {
+function minimumZoom() {
+  return fittedFrame(view.point ?? undefined).scale / fittedFrame().scale;
+}
+
+function zoomAt(factor, screen = [view.width / 2, view.height / 2]) {
   if (!image) return;
-  const before = toImage(screen);
-  view.zoom = Math.min(maxZoom, Math.max(1, zoom));
-  const place = placement();
-  view.x += screen[0] - place.x - before[0] * place.scale;
-  view.y += screen[1] - place.y - before[1] * place.scale;
-  if (view.zoom === 1) resetView();
-  else {
-    renderZoom();
-    queueDraw();
+  const minimum = minimumZoom();
+  const camera = currentCamera();
+  const zoom = Math.min(maxZoom, Math.max(minimum, camera.zoom * factor));
+  if (zoom === minimum) {
+    resetView();
+    return;
   }
+  const [x, y] = toImage(screen);
+  const scale = fittedFrame().scale * zoom;
+  view.camera = {
+    zoom,
+    x: x - (screen[0] - view.width / 2) / scale,
+    y: y - (screen[1] - view.height / 2) / scale,
+  };
+  renderZoom();
+  queueDraw();
 }
 
 function resetView() {
-  Object.assign(view, { zoom: 1, x: 0, y: 0 });
+  view.camera = null;
   renderZoom();
   queueDraw();
+}
+
+function frameVanishingPoint(point) {
+  const wasExpanded = view.point && !onImage(view.point);
+  view.point = point;
+  if (wasExpanded && (!point || onImage(point))) view.camera = null;
+  if (point && view.camera) {
+    const place = placement();
+    const x = place.x + point[0] * place.scale;
+    const y = place.y + point[1] * place.scale;
+    const margin = 12;
+    if (x < margin || x > view.width - margin || y < margin || y > view.height - margin) {
+      view.camera = null;
+    }
+  }
+  renderZoom();
 }
 
 function showNotice(message) {
@@ -212,6 +296,7 @@ async function recalculate(keepFit = false) {
   fit = keepFit && fitAvailable() ? { ...fit, line: null } : null;
   const count = references.length;
   if (count < 2) {
+    frameVanishingPoint(null);
     renderFit("waiting", "等待參考線", count ? "再標記至少一條不同位置的參考線。" : "消失點會隨參考線更新。");
     if (mode === "project") setMode("reference");
     renderTools();
@@ -236,19 +321,21 @@ async function recalculate(keepFit = false) {
     const result = await response.json();
     if (request !== controller) return;
     fit = result;
+    if (!keepFit) frameVanishingPoint(fit.point ?? null);
     if (fit.state === "ambiguous") {
       renderFit("warning", "無法確定消失點", "請使用不同位置、同一球場方向的參考線。");
       if (mode === "project") setMode("reference");
     } else if (fit.state === "infinite") {
       renderFit("ready", "已擬合平行方向", "消失點位於無限遠。");
     } else if (fit.state === "finite") {
-      const title = onImage(fit.point) ? "已擬合消失點" : "消失點在畫面外";
+      const title = onImage(fit.point) ? "已擬合消失點" : "已延伸畫布顯示消失點";
       const [x, y] = fit.point.map(Math.round);
       renderFit("ready", title, `(${x}, ${y}) px`);
     }
     if (anchor && fitAvailable() && !fit.line) showNotice("此位置無法在圖片內畫出一條線，請改點附近的位置。");
   } catch {
     if (request !== controller) return;
+    if (!keepFit) frameVanishingPoint(null);
     renderFit("warning", "幾何計算失敗", "請調整標記以重新計算。");
     if (!fitAvailable() && mode === "project") setMode("reference");
   } finally {
@@ -324,6 +411,7 @@ function mark(point) {
 new ResizeObserver(([entry]) => {
   view.width = entry.contentRect.width;
   view.height = entry.contentRect.height;
+  renderZoom();
   queueDraw();
 }).observe(stage);
 
@@ -367,20 +455,26 @@ refList.onclick = (event) => {
   renderReferences();
   recalculate();
 };
-byId("zoom-in").onclick = () => zoomAt(view.zoom * zoomStep);
-byId("zoom-out").onclick = () => zoomAt(view.zoom / zoomStep);
+byId("zoom-in").onclick = () => zoomAt(zoomStep);
+byId("zoom-out").onclick = () => zoomAt(1 / zoomStep);
 byId("zoom-fit").onclick = resetView;
+byId("zoom-image").onclick = () => {
+  const { x, y } = fittedFrame();
+  view.camera = { x, y, zoom: 1 };
+  renderZoom();
+  queueDraw();
+};
 canvas.addEventListener("wheel", (event) => {
   if (!event.deltaY) return;
   event.preventDefault();
   const factor = event.deltaY < 0 ? zoomStep : 1 / zoomStep;
-  zoomAt(view.zoom * factor, canvasPoint(event));
+  zoomAt(factor, canvasPoint(event));
 }, { passive: false });
 
 canvas.addEventListener("pointerdown", (event) => {
   if (!event.isPrimary || (event.button !== 0 && event.button !== 1)) return;
   const screen = canvasPoint(event);
-  gesture = { id: event.pointerId, from: screen, pan: spaceDown || event.button === 1, x: view.x, y: view.y };
+  gesture = { id: event.pointerId, from: screen, pan: spaceDown || event.button === 1, camera: currentCamera() };
   if (gesture.pan) {
     event.preventDefault();
     canvas.classList.add("panning");
@@ -394,8 +488,8 @@ canvas.addEventListener("pointermove", (event) => {
     const dy = screen[1] - gesture.from[1];
     if (gesture.pan || (event.pointerType === "touch" && Math.hypot(dx, dy) > 5)) {
       gesture.pan = true;
-      view.x = gesture.x + dx;
-      view.y = gesture.y + dy;
+      const { x, y, zoom, scale } = gesture.camera;
+      view.camera = { zoom, x: x - dx / scale, y: y - dy / scale };
       hover = null;
       queueDraw();
       return;

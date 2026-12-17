@@ -74,6 +74,7 @@ button:focus-visible, canvas:focus-visible { outline: 2px solid var(--guide); ou
 .image-icon::after { content: ""; position: absolute; width: 6px; height: 5px; left: 3px; bottom: 0; border: solid #93a496; border-width: 1px 0 0 1px; transform: rotate(38deg); }
 .zoom { flex-shrink: 0; border: 1px solid var(--stroke); border-radius: 7px; overflow: hidden; }
 .zoom button { width: 30px; height: 30px; border: 0; background: transparent; color: #dce6dc; font-size: 16px; }
+.zoom .zoom-image { width: auto; padding: 0 8px; border-inline-end: 1px solid var(--stroke); font-size: 11px; }
 .zoom .zoom-fit { width: 53px; font-size: 11px; border-inline: 1px solid var(--stroke); font-variant-numeric: tabular-nums; }
 .zoom button:disabled { color: #879588; }
 .zoom button:hover:enabled { background: #303b31; }
